@@ -120,17 +120,12 @@ h1,h2,h3,.fd{font-family:Fredoka,Nunito,sans-serif;font-weight:600}
 .xl span{flex:1;text-align:center}
 .hint{font-size:12px;color:var(--mute);height:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .bars{display:flex;flex-direction:column;gap:5px;overflow:auto;padding-right:4px}
-.grpb{display:flex;flex-direction:column;gap:3px;padding-bottom:4px}
+.grpb{display:flex;flex-direction:column;gap:4px;padding-bottom:6px}
 .grpb .h{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:800}
 .grpb .h span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.slots{display:flex;gap:8px}
-.slot{flex:1;display:flex;flex-direction:column;gap:2px;border:0;padding:0;background:none;cursor:pointer;text-align:start}
-.slot em{display:flex;align-items:center;gap:3px;font-style:normal;font-size:11px;font-weight:700;color:var(--mute);white-space:nowrap;overflow:hidden}
-.slot em b{color:var(--ink);margin-left:auto;font-weight:800}
-.slot em .logo{width:11px;height:11px;flex:none;background:var(--ink)}
-.slot span{display:block;height:6px;border-radius:6px;background:var(--soft);overflow:hidden}
-.slot span i{display:block;height:100%;border-radius:6px}
-.slot:hover em{color:var(--ink)}
+.gbar{display:flex;height:12px;border-radius:12px;background:var(--soft);overflow:hidden}
+.gbar button{height:100%;border:0;padding:0;cursor:pointer;flex:none}
+.gbar button:hover{filter:brightness(1.15)}
 .sum{display:flex;flex-direction:column;gap:5px;overflow:auto;padding-right:4px}
 .chip{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-radius:12px;font-size:12.5px;line-height:1.3;background:var(--soft)}
 .chip::before{content:"";flex:none;width:7px;height:7px;border-radius:7px;margin-top:5px;background:var(--mute)}
@@ -161,7 +156,7 @@ h1,h2,h3,.fd{font-family:Fredoka,Nunito,sans-serif;font-weight:600}
     <div class="xl" id="plotX"></div>
   </div>
   <div class="card">
-    <div class="ch"><h3>Per akun</h3><small>per jenis konten</small></div>
+    <div class="ch"><h3>Per akun</h3><small>warna = tiap baris checklist</small></div>
     <div class="bars" id="aBars"></div>
   </div>
   <div class="card">
@@ -474,16 +469,17 @@ function renderInfo(){
   kd.textContent = (diff > 0 ? '+' : '') + diff; kd.className = diff > 0 ? 'up' : diff < 0 ? 'dn' : '';
   $('kDiffL').textContent = 'poin vs ' + BS[pv.m-1];
 
-  const gm = new Map();
-  for (const p of st.per){ if (!gm.has(p.a.group)) gm.set(p.a.group, []); gm.get(p.a.group).push(p); }
-  const order = {tiktok:1,youtube:2,instagram:3,facebook:4,x:5,threads:6,lainnya:7};
+  const ord = sorted(), byId = new Map(st.per.map(p => [p.a.id, p])), gm = new Map();
+  for (const a of ord){ const p = byId.get(a.id); if (!p) continue; if (!gm.has(a.group)) gm.set(a.group, []); gm.get(a.group).push(p); }
   $('aBars').innerHTML = gm.size ? [...gm.entries()].map(([g, ps]) => {
     const ex = ps.reduce((s,p) => s + p.exp, 0), fu = ps.reduce((s,p) => s + p.ful, 0), gp = ex ? Math.round(fu / ex * 100) : 0;
-    ps.sort((a,b) => (order[a.a.platform]||9) - (order[b.a.platform]||9) || String(a.a.type).localeCompare(b.a.type));
-    return `<div class="grpb"><div class="h"><span>${esc(g)}</span><span>${gp}%</span></div><div class="slots">${ps.map(p => {
-      const v = Math.round(p.pct * 100);
-      return `<button class="slot" data-hl="${esc(p.a.id)}" title="${esc(pname(p.a.platform))} ${esc(p.a.type||'')}: ${v}% (${p.ful}/${p.exp})"><em>${logo(p.a.platform)}${esc(p.a.type||'')}<b>${v}%</b></em><span><i style="width:${v}%;background:${pc(p.a.platform)}"></i></span></button>`;
-    }).join('')}</div></div>`;
+    let prev = '', alt = false;
+    const segs = ps.map(p => {
+      alt = p.a.platform === prev ? !alt : false; prev = p.a.platform;
+      const w = ex ? p.ful / ex * 100 : 0;
+      return w ? `<button data-hl="${esc(p.a.id)}" style="width:${w}%;background:${pc(p.a.platform)};opacity:${alt ? .65 : 1}" title="${esc(pname(p.a.platform))} ${esc(p.a.type||'')}: ${Math.round(p.pct*100)}% terisi (${p.ful}/${p.exp})" aria-label="${esc(pname(p.a.platform))} ${esc(p.a.type||'')} ${Math.round(p.pct*100)}%"></button>` : '';
+    }).join('');
+    return `<div class="grpb"><div class="h"><span>${esc(g)}</span><span>${gp}%</span></div><div class="gbar">${segs}</div></div>`;
   }).join('') : '<div class="empty">Belum ada akun.</div>';
   renderPlot(); renderSummary(st, sp);
 }
@@ -572,9 +568,9 @@ $('theme').addEventListener('click', e => { const b = e.target.closest('[data-t]
 async function savePrefs(){ try { await store.set('settings', 'prefs', prefs); } catch(e) { status('Gagal menyimpan setelan urutan', true); } }
 $('sorts').addEventListener('click', e => {
   const b = e.target.closest('[data-s]');
-  if (b){ prefs = {...prefs, sort:b.dataset.s}; renderSortUI(); renderTable(); savePrefs(); }
+  if (b){ prefs = {...prefs, sort:b.dataset.s}; renderSortUI(); renderTable(); renderInfo(); savePrefs(); }
 });
-$('sortDir').onclick = () => { prefs = {...prefs, dir:-(prefs.dir || 1)}; renderSortUI(); renderTable(); savePrefs(); };
+$('sortDir').onclick = () => { prefs = {...prefs, dir:-(prefs.dir || 1)}; renderSortUI(); renderTable(); renderInfo(); savePrefs(); };
 
 const queue = {};
 async function flush(k){
@@ -743,7 +739,7 @@ function startData(){
     if (!cache) got.c = true; renderTable(); renderInfo(); done();
   });
   store.listen('notes', rows => { for (const r of rows) notes.set(r.id, String(r.text || '')); renderNote(); });
-  store.listen('settings', rows => { const p = rows.find(r => r.id === 'prefs'); if (p){ prefs = {sort:p.sort || 'group', dir:p.dir || 1, theme:p.theme || prefs.theme || 'auto'}; applyTheme(prefs.theme); renderSortUI(); renderTable(); } });
+  store.listen('settings', rows => { const p = rows.find(r => r.id === 'prefs'); if (p){ prefs = {sort:p.sort || 'group', dir:p.dir || 1, theme:p.theme || prefs.theme || 'auto'}; applyTheme(prefs.theme); renderSortUI(); renderTable(); renderInfo(); } });
 }
 
 const demo = !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('ISI_');
